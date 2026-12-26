@@ -177,12 +177,15 @@ export function VoiceOverlay({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-[#0F1114]/98 text-[#E9ECEF] p-6">
+    <div
+      className="fixed inset-0 z-50 flex flex-col bg-[#050811] bg-cover bg-center text-[#F1F5F9] p-6"
+      style={{ backgroundImage: 'linear-gradient(rgba(5,8,17,0.55), rgba(5,8,17,0.85)), url("/images/bg_voice_call.jpg")' }}
+    >
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm font-medium text-[#E9ECEF]">{settings.assistantName} · Voice</p>
-          <p className="text-xs text-[#9AA2AC]">
-            In-app voice session · {provider === "groq" ? "Groq" : "Google Gemini"}
+          <p className="text-sm font-bold text-white">{settings.assistantName} · Voice</p>
+          <p className="text-xs text-sky-300">
+            {provider === "gemini" ? "Pro" : "Normal"} · Bold Male Voice
           </p>
         </div>
         <span className="rounded-full border border-[#2C323B] bg-[#181B20] px-3 py-1 font-mono text-xs tabular-nums text-[#9AA2AC]">

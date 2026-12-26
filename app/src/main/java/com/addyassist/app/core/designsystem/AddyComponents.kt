@@ -1,11 +1,13 @@
 package com.addyassist.app.core.designsystem
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -28,72 +30,153 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.addyassist.app.R
 
 /**
- * Minimal geometric "A" + beacon brand mark matching the adaptive launcher icon.
+ * Full-bleed ambient liquid-glass wallpaper backdrop reacting to Light / Dark theme.
  */
+@Composable
+fun GlassBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Image(
+            painter = painterResource(
+                id = if (isDark) R.drawable.bg_dark_glass else R.drawable.bg_light_glass
+            ),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = if (isDark) 0.92f else 0.96f,
+            modifier = Modifier.fillMaxSize()
+        )
+        // Delicate luminous wash for crisp text readability
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (isDark) {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x55060A14),
+                                Color(0x33060A14),
+                                Color(0x70060A14)
+                            )
+                        )
+                    } else {
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0x30FFFFFF),
+                                Color(0x18F4F7FC),
+                                Color(0x45EEF4FF)
+                            )
+                        )
+                    }
+                )
+        )
+        content()
+    }
+}
+
+/**
+ * Signature Liquid Glass card with translucent frosted fill, specular rim highlight,
+ * and subtle depth shadow.
+ */
+@Composable
+fun LiquidGlassCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(24.dp),
+    onClick: (() -> Unit)? = null,
+    contentPadding: Dp = 16.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val isDark = LocalIsDarkTheme.current
+    val fillBrush = if (isDark) {
+        Brush.linearGradient(
+            listOf(Color(0xB818233C), Color(0x8A0E1629))
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(Color(0xDBFFFFFF), Color(0xB8F5F8FF))
+        )
+    }
+    val rimBrush = if (isDark) {
+        Brush.linearGradient(
+            listOf(Color(0x42FFFFFF), Color(0x10FFFFFF), Color(0x2860A5FA))
+        )
+    } else {
+        Brush.linearGradient(
+            listOf(Color(0xF5FFFFFF), Color(0x80FFFFFF), Color(0x402563EB))
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = if (isDark) 8.dp else 14.dp,
+                shape = shape,
+                ambientColor = Color(0x222563EB),
+                spotColor = Color(0x1A0F172A)
+            )
+            .clip(shape)
+            .background(fillBrush)
+            .border(width = 1.dp, brush = rimBrush, shape = shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+    ) {
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            content = content
+        )
+    }
+}
+
+@Composable
+fun AddySectionCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    LiquidGlassCard(modifier = modifier, content = content)
+}
+
 @Composable
 fun AddyBrandMark(
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    containerColor: Color = MaterialTheme.colorScheme.primary,
-    glyphColor: Color = Color(0xFFF7F7F5),
-    accentColor: Color = Color(0xFF8EE0E5)
+    size: Dp = 44.dp
 ) {
-    Box(
+    Image(
+        painter = painterResource(id = R.drawable.addy_logo_pro),
+        contentDescription = "AddyAssist",
+        contentScale = ContentScale.Crop,
         modifier = modifier
             .size(size)
+            .shadow(
+                elevation = 8.dp,
+                shape = RoundedCornerShape(size * 0.28f),
+                spotColor = Color(0x662563EB)
+            )
             .clip(RoundedCornerShape(size * 0.28f))
-            .background(containerColor),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(size * 0.62f)) {
-            val w = this.size.width
-            val h = this.size.height
-
-            // Subtle orbital ring
-            drawCircle(
-                color = glyphColor.copy(alpha = 0.24f),
-                radius = w * 0.46f,
-                style = Stroke(width = w * 0.045f)
+            .border(
+                width = 1.dp,
+                brush = Brush.linearGradient(listOf(Color(0x66FFFFFF), Color(0x3360A5FA))),
+                shape = RoundedCornerShape(size * 0.28f)
             )
-
-            // Geometric monogram "A"
-            val path = Path().apply {
-                moveTo(w * 0.50f, h * 0.16f)
-                lineTo(w * 0.22f, h * 0.82f)
-                moveTo(w * 0.50f, h * 0.16f)
-                lineTo(w * 0.78f, h * 0.82f)
-            }
-            drawPath(
-                path = path,
-                color = glyphColor,
-                style = Stroke(
-                    width = w * 0.12f,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
-
-            // Precision beacon dot
-            drawCircle(
-                color = accentColor,
-                radius = w * 0.085f,
-                center = Offset(w * 0.50f, h * 0.64f)
-            )
-        }
-    }
+    )
 }
 
 @Composable
@@ -102,11 +185,15 @@ fun ProviderStatusPill(
     modifier: Modifier = Modifier,
     dotColor: Color = MaterialTheme.colorScheme.primary
 ) {
+    val isDark = LocalIsDarkTheme.current
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        color = if (isDark) Color(0x99162038) else Color(0xCCFFFFFF),
+        border = BorderStroke(
+            1.dp,
+            if (isDark) Color(0x33FFFFFF) else Color(0xEEFFFFFF)
+        )
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -121,28 +208,10 @@ fun ProviderStatusPill(
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
             )
         }
-    }
-}
-
-@Composable
-fun AddySectionCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            content = content
-        )
     }
 }
 
@@ -153,9 +222,9 @@ fun AddySectionLabel(
 ) {
     Text(
         text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
+        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 4.dp, bottom = 8.dp)
+        modifier = modifier.padding(start = 6.dp, bottom = 8.dp)
     )
 }
 
@@ -168,11 +237,12 @@ fun AddySettingRow(
     onClick: (() -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
+    val isDark = LocalIsDarkTheme.current
     val rowModifier = Modifier
         .fillMaxWidth()
-        .clip(MaterialTheme.shapes.medium)
+        .clip(RoundedCornerShape(14.dp))
         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-        .padding(horizontal = 4.dp, vertical = 12.dp)
+        .padding(horizontal = 4.dp, vertical = 11.dp)
 
     Row(
         modifier = rowModifier,
@@ -181,9 +251,16 @@ fun AddySettingRow(
         if (icon != null) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (isDark) Color(0x3360A5FA) else Color(0x182563EB)
+                    )
+                    .border(
+                        1.dp,
+                        if (isDark) Color(0x2860A5FA) else Color(0x262563EB),
+                        RoundedCornerShape(12.dp)
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -199,7 +276,7 @@ fun AddySettingRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = MaterialTheme.colorScheme.onSurface
             )
             if (!subtitle.isNullOrBlank()) {
@@ -218,8 +295,8 @@ fun AddySettingRow(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = trailingText,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     if (onClick != null) {
                         Spacer(modifier = Modifier.width(4.dp))
@@ -239,83 +316,6 @@ fun AddySettingRow(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
                 )
-            }
-        }
-    }
-}
-
-@Composable
-fun PhaseFoundationScreen(
-    phaseLabel: String,
-    title: String,
-    description: String,
-    icon: ImageVector,
-    highlights: List<String>,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(30.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(18.dp))
-        ProviderStatusPill(label = phaseLabel)
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(24.dp))
-        AddySectionCard {
-            Text(
-                text = "Planned capabilities",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            highlights.forEach { item ->
-                Row(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = item,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
     }

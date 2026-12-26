@@ -1,5 +1,5 @@
 import { isAuthRequired } from "./_lib/auth.js";
-import { getDefaultProvider, getProviderConfigs } from "./_lib/config.js";
+import { getDefaultProvider, getProviderConfigs, getPublicModeForProvider } from "./_lib/config.js";
 import { applyCors, sendError, sendJson, type ApiRequest, type ApiResponse } from "./_lib/http.js";
 import { loadSystemPromptSections } from "./_lib/prompt.js";
 import { PUBLIC_TOOL_CATALOG } from "./_lib/publicApis.js";
@@ -13,27 +13,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   const providers = getProviderConfigs();
   const promptSections = loadSystemPromptSections();
-  const configuredCount = providers.filter((p) => p.configured).length;
+  const defaultProv = getDefaultProvider();
 
   sendJson(res, 200, {
     ok: true,
-    service: "addyassist-backend",
-    version: "1.0.0",
+    service: "addyassist",
+    version: "2.0.0",
     timestamp: new Date().toISOString(),
-    runtime: `node-${process.version}`,
     authRequired: isAuthRequired(),
-    securityNotice: isAuthRequired()
-      ? "Access control enabled (ADDYASSIST_ACCESS_TOKEN configured)."
-      : "Open preview mode: set ADDYASSIST_ACCESS_TOKEN in Vercel before public production use.",
-    defaultProvider: getDefaultProvider(),
-    configuredProviders: configuredCount,
+    defaultMode: getPublicModeForProvider(defaultProv),
+    defaultProvider: defaultProv,
+    configuredProviders: providers.filter((p) => p.configured).length,
     promptSectionsLoaded: promptSections.size,
     publicToolsAvailable: PUBLIC_TOOL_CATALOG.length,
-    providers: providers.map((p) => ({
-      id: p.id,
-      displayName: p.displayName,
-      configured: p.configured,
-      activeModel: p.activeModel,
+    modes: providers.map((p) => ({
+      mode: p.mode,
+      label: p.displayName,
+      available: p.configured,
     })),
   });
 }

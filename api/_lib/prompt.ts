@@ -96,10 +96,10 @@ export function buildComposedSystemPrompt(ctx: PromptContextInput): string {
     "IDENTITY_AND_PURPOSE",
     "PERSONALITY_AND_TONE",
     "MULTILINGUAL_COMMUNICATION",
+    "RICH_FORMATTING_AND_VISUALS",
     "REASONING_AND_CLARIFICATION",
     "TASK_AND_REMINDER_POLICY",
     "MEMORY_POLICY",
-    "TOOL_USAGE_POLICY",
   ];
 
   for (const key of coreOrder) {
@@ -121,7 +121,7 @@ export function buildComposedSystemPrompt(ctx: PromptContextInput): string {
     `<runtime_context>\n` +
       `assistant_name: ${name}\n` +
       `channel: ${ctx.channel}\n` +
-      `provider: ${ctx.providerName} (${ctx.modelId})\n` +
+      `mode: ${ctx.providerName === "Google Gemini" ? "Pro" : "Normal"}\n` +
       `server_time_utc: ${nowStr}\n` +
       `client_timezone: ${tz}\n` +
       `${PERSONALITY_DIRECTIVES[ctx.personality ?? "BALANCED"]}\n` +

@@ -76,7 +76,7 @@ class LiveHubViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(backendUrl = url, error = null)
             if (!url.startsWith("https://")) {
                 _uiState.value = _uiState.value.copy(
-                    error = "Configure your deployed Vercel https:// URL in Settings to use the 10 live public APIs."
+                    error = "Live World Hub is currently offline. Please check your internet connection."
                 )
                 return@launch
             }
@@ -129,35 +129,35 @@ fun LiveHubScreen(
         query = state.selectedTool?.exampleQuery.orEmpty()
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = { Text("Live Public APIs") }
-            )
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .background(MaterialTheme.colorScheme.background)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-        ) {
-            ProviderStatusPill(label = "10 Keyless APIs via Vercel")
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                "Weather, Wikipedia, Dictionary, ECB Exchange Rates, Hacker News, Crypto, Countries, Holidays, Books & Daily Advice.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+    com.addyassist.app.core.designsystem.GlassBackdrop {
+        Scaffold(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    title = { Text("Live World Hub") }
+                )
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+            ) {
+                ProviderStatusPill(label = "Real-Time Knowledge & Feeds")
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "Weather forecasts, exchange rates, tech headlines, Wikipedia, dictionary, crypto prices, countries, holidays, books & daily insights.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
             Spacer(modifier = Modifier.height(14.dp))
             if (state.tools.isNotEmpty()) {
@@ -221,6 +221,7 @@ fun LiveHubScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(out.summary, style = MaterialTheme.typography.bodyMedium)
                 }
+            }
             }
         }
     }

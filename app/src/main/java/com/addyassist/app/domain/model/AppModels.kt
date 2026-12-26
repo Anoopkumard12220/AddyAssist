@@ -4,10 +4,12 @@ data class AssistantSettings(
     val assistantName: String = DEFAULT_ASSISTANT_NAME,
     val personalityPreset: PersonalityPreset = PersonalityPreset.BALANCED,
     val languagePreference: LanguagePreference = LanguagePreference.AUTO,
-    val activeProviderId: String = LOCAL_DEMO_PROVIDER_ID,
+    // Internal routing ID ("groq" = Normal mode, "gemini" = Pro mode)
+    val activeProviderId: String = NORMAL_MODE_ID,
     val voiceLocaleTag: String = DEFAULT_VOICE_LOCALE,
-    val voiceSpeechRate: Float = 1.0f,
-    val voicePitch: Float = 1.0f,
+    // Deep bold male baritone default tuning
+    val voiceSpeechRate: Float = DEFAULT_SPEECH_RATE,
+    val voicePitch: Float = DEFAULT_VOICE_PITCH,
     val voiceAutoSpeak: Boolean = true,
     val memorySuggestionsEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
@@ -19,9 +21,9 @@ data class AssistantSettings(
             .take(MAX_ASSISTANT_NAME_LENGTH)
             .ifBlank { DEFAULT_ASSISTANT_NAME }
         val safeProvider = when (activeProviderId.lowercase()) {
-            GROQ_PROVIDER_ID -> GROQ_PROVIDER_ID
-            GEMINI_PROVIDER_ID -> GEMINI_PROVIDER_ID
-            else -> LOCAL_DEMO_PROVIDER_ID
+            GEMINI_PROVIDER_ID, "pro" -> GEMINI_PROVIDER_ID
+            LOCAL_DEMO_PROVIDER_ID -> LOCAL_DEMO_PROVIDER_ID
+            else -> GROQ_PROVIDER_ID
         }
         return copy(
             assistantName = cleanName,
@@ -32,11 +34,19 @@ data class AssistantSettings(
         )
     }
 
-    val activeProviderLabel: String
+    /** Public consumer-facing mode label (never exposes vendor names). */
+    val activeModeLabel: String
         get() = when (activeProviderId) {
-            GROQ_PROVIDER_ID -> "Groq"
-            GEMINI_PROVIDER_ID -> "Gemini"
-            else -> "Local Demo"
+            GEMINI_PROVIDER_ID -> "Pro"
+            LOCAL_DEMO_PROVIDER_ID -> "Offline"
+            else -> "Normal"
+        }
+
+    val activeModeSubtitle: String
+        get() = when (activeProviderId) {
+            GEMINI_PROVIDER_ID -> "Deep reasoning & rich analysis"
+            LOCAL_DEMO_PROVIDER_ID -> "Offline assistant fallback"
+            else -> "Fast everyday intelligence"
         }
 
     companion object {
@@ -45,19 +55,25 @@ data class AssistantSettings(
         const val LOCAL_DEMO_PROVIDER_ID = "local_demo"
         const val GROQ_PROVIDER_ID = "groq"
         const val GEMINI_PROVIDER_ID = "gemini"
+        const val NORMAL_MODE_ID = GROQ_PROVIDER_ID
+        const val PRO_MODE_ID = GEMINI_PROVIDER_ID
         const val DEFAULT_VOICE_LOCALE = "en-IN"
-        const val MIN_SPEECH_RATE = 0.6f
-        const val MAX_SPEECH_RATE = 1.6f
-        const val MIN_PITCH = 0.7f
-        const val MAX_PITCH = 1.4f
+        const val DEFAULT_VOICE_PITCH = 0.80f
+        const val DEFAULT_SPEECH_RATE = 0.94f
+        const val MIN_SPEECH_RATE = 0.65f
+        const val MAX_SPEECH_RATE = 1.45f
+        const val MIN_PITCH = 0.65f
+        const val MAX_PITCH = 1.25f
+        const val DEFAULT_BACKEND_URL = "https://addyassist.vercel.app"
     }
 }
 
 data class UserPreferences(
     val onboardingCompleted: Boolean = false,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    // Default to gorgeous Liquid Pearl Light Mode per user preference
+    val themeMode: ThemeMode = ThemeMode.LIGHT,
     val lastConversationId: String? = null,
-    val backendBaseUrl: String = ""
+    val backendBaseUrl: String = AssistantSettings.DEFAULT_BACKEND_URL
 )
 
 data class DashboardCounts(

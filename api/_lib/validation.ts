@@ -1,4 +1,4 @@
-import { isProviderId, type ProviderId } from "./config.js";
+import { resolveProviderFromInput, type ProviderId } from "./config.js";
 
 export interface ChatTurnMessage {
   role: "user" | "assistant";
@@ -31,11 +31,13 @@ export function validateChatRequest(
   const obj = raw as Record<string, unknown>;
 
   let provider: ProviderId | undefined;
-  if (obj.provider !== undefined && obj.provider !== null && obj.provider !== "") {
-    if (!isProviderId(obj.provider)) {
-      return { ok: false, error: 'Invalid provider. Supported values are "groq" and "gemini".' };
+  const rawModeOrProvider = obj.mode ?? obj.provider;
+  if (rawModeOrProvider !== undefined && rawModeOrProvider !== null && rawModeOrProvider !== "") {
+    const resolved = resolveProviderFromInput(rawModeOrProvider);
+    if (!resolved) {
+      return { ok: false, error: 'Invalid mode. Supported values are "normal" and "pro".' };
     }
-    provider = obj.provider;
+    provider = resolved;
   }
 
   let model: string | undefined;
@@ -147,12 +149,13 @@ export function validateChatRequest(
 
 export function stripMarkdownForSpeech(markdown: string): string {
   return markdown
-    .replace(/```[\s\S]*?```/g, " Code snippet saved in transcript. ")
+    .replace(/```chart[\s\S]*?```/g, " Visual chart displayed in chat. ")
+    .replace(/```[\s\S]*?```/g, " Code snippet saved in chat. ")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
-    .replace(/[*_~>#]+/g, " ")
+    .replace(/[*_~>#|]+/g, " ")
     .replace(/\s{2,}/g, " ")
     .trim();
 }

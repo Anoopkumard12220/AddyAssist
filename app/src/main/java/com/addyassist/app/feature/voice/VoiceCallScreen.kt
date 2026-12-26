@@ -8,9 +8,18 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,26 +33,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CallEnd
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,23 +61,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.addyassist.app.R
 import com.addyassist.app.core.common.TimeProvider
-import com.addyassist.app.core.designsystem.ProviderStatusPill
 import com.addyassist.app.data.ai.LocalDemoProvider
 import com.addyassist.app.data.local.db.VoiceSessionDao
 import com.addyassist.app.data.local.db.VoiceSessionEntity
 import com.addyassist.app.data.remote.AddyBackendClient
 import com.addyassist.app.data.remote.RemoteChatMessage
+import com.addyassist.app.data.voice.BoldMaleVoiceOptimizer
+import com.addyassist.app.data.voice.VoiceStylePreset
 import com.addyassist.app.domain.model.AssistantSettings
 import com.addyassist.app.domain.model.VoiceSessionDirection
 import com.addyassist.app.domain.model.VoiceSessionState
@@ -85,12 +103,12 @@ import javax.inject.Inject
 
 data class VoiceSettingsState(
     val settings: AssistantSettings = AssistantSettings(),
-    val backendBaseUrl: String = ""
+    val backendBaseUrl: String = AssistantSettings.DEFAULT_BACKEND_URL
 )
 
 @HiltViewModel
 class VoiceViewModel @Inject constructor(
-    settingsRepository: SettingsRepository,
+    private val settingsRepository: SettingsRepository,
     private val voiceSessionDao: VoiceSessionDao,
     private val backendClient: AddyBackendClient,
     private val demoProvider: LocalDemoProvider,
@@ -103,6 +121,14 @@ class VoiceViewModel @Inject constructor(
     ) { s, p -> VoiceSettingsState(s, p.backendBaseUrl) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), VoiceSettingsState())
 
+    fun applyVoicePreset(preset: VoiceStylePreset) {
+        viewModelScope.launch {
+            settingsRepository.updateAssistantSettings {
+                it.copy(voicePitch = preset.pitch, voiceSpeechRate = preset.rate)
+            }
+        }
+    }
+
     suspend fun processVoiceTurn(text: String): Pair<String, String> {
         val current = state.value
         val useRemote = current.settings.activeProviderId != AssistantSettings.LOCAL_DEMO_PROVIDER_ID &&
@@ -113,13 +139,12 @@ class VoiceViewModel @Inject constructor(
                 settings = current.settings,
                 messages = listOf(RemoteChatMessage("user", text))
             ).getOrElse { err ->
-                val msg = err.message ?: "Voice request failed."
+                val msg = err.message ?: "Unable to connect right now."
                 msg to msg
             }
         } else {
             val reply = demoProvider.generateDemoReply(text, current.settings.assistantName)
-            val clean = reply.replace(Regex("[*`#]+"), "")
-            reply to clean
+            reply to reply.replace(Regex("[*`#]+"), "")
         }
     }
 
@@ -142,7 +167,6 @@ class VoiceViewModel @Inject constructor(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VoiceCallScreen(
     onBack: () -> Unit,
@@ -154,10 +178,13 @@ fun VoiceCallScreen(
 
     val startedAtMs = remember { System.currentTimeMillis() }
     var elapsedSec by remember { mutableIntStateOf(0) }
-    var statusLabel by remember { mutableStateOf("Tap microphone to speak") }
+    var statusLabel by remember { mutableStateOf("Tap the orb to speak") }
     var isListening by remember { mutableStateOf(false) }
     var isSpeaking by remember { mutableStateOf(false) }
+    var isThinking by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(false) }
+    var rmsScale by remember { mutableFloatStateOf(1f) }
+    var activePreset by remember { mutableStateOf(VoiceStylePreset.BOLD_MALE) }
     var transcript by remember { mutableStateOf("") }
     var replyText by remember { mutableStateOf("") }
     var typedFallback by remember { mutableStateOf("") }
@@ -173,18 +200,24 @@ fun VoiceCallScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasAudioPermission = granted
-        statusLabel = if (granted) "Ready — tap mic to speak" else "Mic permission denied. Type below."
+        statusLabel = if (granted) "Ready — tap orb to speak" else "Mic permission needed. Type below."
     }
 
     val tts = remember {
-        var instance: TextToSpeech? = null
-        instance = TextToSpeech(ctx) { status ->
+        var holder: TextToSpeech? = null
+        holder = TextToSpeech(ctx) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val tag = voiceState.settings.voiceLocaleTag
-                instance?.language = Locale.forLanguageTag(tag)
+                holder?.let {
+                    BoldMaleVoiceOptimizer.applyBestBoldMaleVoice(
+                        tts = it,
+                        localeTag = voiceState.settings.voiceLocaleTag,
+                        pitch = voiceState.settings.voicePitch,
+                        rate = voiceState.settings.voiceSpeechRate
+                    )
+                }
             }
         }
-        instance
+        holder
     }
 
     val sttAvailable = remember { SpeechRecognizer.isRecognitionAvailable(ctx) }
@@ -192,41 +225,79 @@ fun VoiceCallScreen(
         if (sttAvailable) SpeechRecognizer.createSpeechRecognizer(ctx) else null
     }
 
+    val pulseTransition = rememberInfiniteTransition(label = "orb_pulse")
+    val ambientPulse by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.24f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    fun speakOut(speakable: String) {
+        BoldMaleVoiceOptimizer.applyBestBoldMaleVoice(
+            tts = tts,
+            localeTag = voiceState.settings.voiceLocaleTag,
+            pitch = voiceState.settings.voicePitch,
+            rate = voiceState.settings.voiceSpeechRate
+        )
+        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                isSpeaking = true
+                statusLabel = "Speaking…"
+            }
+            override fun onDone(utteranceId: String?) {
+                isSpeaking = false
+                statusLabel = "Tap orb to reply"
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                isSpeaking = false
+                statusLabel = "Tap orb to speak"
+            }
+        })
+        tts.speak(speakable, TextToSpeech.QUEUE_FLUSH, null, "addy_bold_${System.currentTimeMillis()}")
+    }
+
     fun handleTurn(spoken: String) {
         if (spoken.isBlank()) return
         transcript = spoken
-        statusLabel = "Thinking..."
+        isThinking = true
+        statusLabel = "Thinking…"
         scope.launch {
             val (display, speakable) = viewModel.processVoiceTurn(spoken)
+            isThinking = false
             replyText = display
             if (voiceState.settings.voiceAutoSpeak && !isMuted) {
-                isSpeaking = true
-                statusLabel = "Speaking..."
-                tts.setSpeechRate(voiceState.settings.voiceSpeechRate)
-                tts.setPitch(voiceState.settings.voicePitch)
-                tts.speak(speakable, TextToSpeech.QUEUE_FLUSH, null, "addy_turn")
-                delay(1500)
-                isSpeaking = false
-                statusLabel = "Tap mic to speak again"
+                speakOut(speakable)
             } else {
-                statusLabel = "Tap mic to speak"
+                statusLabel = "Tap orb to speak"
             }
         }
     }
 
     DisposableEffect(Unit) {
         recognizer?.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { statusLabel = "Listening..." }
+            override fun onReadyForSpeech(params: Bundle?) { statusLabel = "Listening…" }
             override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onRmsChanged(rmsdB: Float) {
+                rmsScale = (1f + (rmsdB.coerceIn(0f, 10f) / 36f))
+            }
             override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { isListening = false }
+            override fun onEndOfSpeech() {
+                isListening = false
+                rmsScale = 1f
+            }
             override fun onError(error: Int) {
                 isListening = false
-                statusLabel = "Didn't catch that (code $error). Tap mic to retry."
+                rmsScale = 1f
+                statusLabel = "Didn't catch that. Tap orb to try again."
             }
             override fun onResults(results: Bundle?) {
                 isListening = false
+                rmsScale = 1f
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                 if (!text.isNullOrBlank()) handleTurn(text)
             }
@@ -253,112 +324,221 @@ fun VoiceCallScreen(
 
     val timerText = String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = { Text("${voiceState.settings.assistantName} · Voice") },
-                actions = {
-                    Text(
-                        text = timerText,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
-                        modifier = Modifier.padding(end = 16.dp)
-                    )
-                }
-            )
-        }
-    ) { padding ->
+    Box(modifier = Modifier.fillMaxSize().background(Color(0xFF050811))) {
+        Image(
+            painter = painterResource(id = R.drawable.bg_voice_call),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Color(0x40050811), Color(0x22050811), Color(0xCC050811))))
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 22.dp, vertical = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ProviderStatusPill(
-                label = "In-App Voice · ${voiceState.settings.activeProviderLabel}"
-            )
-            if (!sttAvailable) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = "SpeechRecognizer unavailable on this device. Use typed input below.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
-            Box(
-                modifier = Modifier
-                    .size(128.dp)
-                    .clip(CircleShape)
-                    .background(
-                        when {
-                            isListening -> MaterialTheme.colorScheme.primaryContainer
-                            isSpeaking -> MaterialTheme.colorScheme.secondaryContainer
-                            else -> MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    )
-                    .clickable {
-                        if (!hasAudioPermission) {
-                            permLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        } else if (recognizer != null) {
-                            tts.stop()
-                            if (isListening) {
-                                recognizer.stopListening()
-                                isListening = false
-                            } else {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceState.settings.voiceLocaleTag)
-                                    putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                                }
-                                isListening = true
-                                recognizer.startListening(intent)
-                            }
-                        }
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = if (isSpeaking) Icons.Rounded.VolumeUp else Icons.Rounded.Mic,
-                    contentDescription = "Speak",
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(48.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = statusLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-            if (transcript.isNotBlank()) {
-                Spacer(modifier = Modifier.height(14.dp))
-                Text("You: \"$transcript\"", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            }
-            if (replyText.isNotBlank()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(replyText, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            }
-
-            Spacer(modifier = Modifier.weight(1f))
-
+            // Top call header
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = voiceState.settings.assistantName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = Color.White
+                    )
+                    Text(
+                        text = "${voiceState.settings.activeModeLabel} · ${activePreset.displayName} Voice",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF93C5FD)
+                    )
+                }
+                Text(
+                    text = timerText,
+                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
+                    color = Color(0xFFCBD5E1),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(Color(0x441E293B))
+                        .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Multi-ring Animated Voice Orb
+            val orbScale = when {
+                isListening -> rmsScale
+                isSpeaking || isThinking -> ambientPulse * 0.94f
+                else -> 1f
+            }
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(230.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(210.dp)
+                        .scale(if (isListening || isSpeaking) ambientPulse else 1.02f)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    if (isSpeaking) Color(0x4438BDF8) else Color(0x442563EB),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .size(168.dp)
+                        .scale(orbScale)
+                        .clip(CircleShape)
+                        .border(1.5.dp, Color(0x5593C5FD), CircleShape)
+                        .background(Color(0x220EA5E9))
+                )
+                Box(
+                    modifier = Modifier
+                        .size(134.dp)
+                        .scale(orbScale)
+                        .shadow(24.dp, CircleShape, spotColor = Color(0xAA2563EB))
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                if (isSpeaking) listOf(Color(0xFF0284C7), Color(0xFF38BDF8))
+                                else if (isListening) listOf(Color(0xFF2563EB), Color(0xFF4F46E5))
+                                else listOf(Color(0xFF1E3A8A), Color(0xFF2563EB))
+                            )
+                        )
+                        .border(1.5.dp, Color(0x88FFFFFF), CircleShape)
+                        .clickable {
+                            if (!hasAudioPermission) {
+                                permLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            } else if (recognizer != null) {
+                                tts.stop()
+                                isSpeaking = false
+                                if (isListening) {
+                                    recognizer.stopListening()
+                                    isListening = false
+                                } else {
+                                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, voiceState.settings.voiceLocaleTag)
+                                        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                                    }
+                                    isListening = true
+                                    recognizer.startListening(intent)
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = when {
+                            isSpeaking -> Icons.AutoMirrored.Rounded.VolumeUp
+                            isListening -> Icons.Rounded.GraphicEq
+                            else -> Icons.Rounded.Mic
+                        },
+                        contentDescription = "Speak",
+                        tint = Color.White,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = statusLabel,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Color(0xFF93C5FD)
+            )
+
+            // Live captions
+            if (transcript.isNotBlank() || replyText.isNotBlank()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color(0x8811192E))
+                        .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(20.dp))
+                        .padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (transcript.isNotBlank()) {
+                        Text("“$transcript”", color = Color(0xFFCBD5E1), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                    }
+                    if (replyText.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(replyText, color = Color.White, style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp), textAlign = TextAlign.Center)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            // Voice Style Quick Switcher (Bold Male default!)
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(Color(0x8811192E))
+                    .border(1.dp, Color(0x28FFFFFF), CircleShape)
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                VoiceStylePreset.entries.forEach { preset ->
+                    val selected = activePreset == preset
+                    Text(
+                        text = preset.displayName,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        color = if (selected) Color.White else Color(0xFF94A3B8),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) Color(0xFF2563EB) else Color.Transparent)
+                            .clickable {
+                                activePreset = preset
+                                viewModel.applyVoicePreset(preset)
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Typed fallback
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color(0x9911192E))
+                    .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(24.dp))
+                    .padding(start = 12.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = typedFallback,
                     onValueChange = { typedFallback = it },
-                    placeholder = { Text("Or type a voice turn...") },
+                    placeholder = { Text("Type a turn…", color = Color(0xFF94A3B8)) },
                     singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    ),
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(
@@ -368,39 +548,58 @@ fun VoiceCallScreen(
                         handleTurn(t)
                     }
                 ) {
-                    Icon(Icons.Rounded.Send, contentDescription = "Send")
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send", tint = Color(0xFF60A5FA))
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = {
-                        isMuted = !isMuted
-                        if (isMuted) {
-                            recognizer?.cancel()
-                            tts.stop()
-                            isListening = false
-                        }
-                    },
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Bottom call action bar
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
                     modifier = Modifier
                         .size(56.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(if (isMuted) Color(0x44F59E0B) else Color(0x881E293B))
+                        .border(1.dp, Color(0x33FFFFFF), CircleShape)
+                        .clickable {
+                            isMuted = !isMuted
+                            if (isMuted) {
+                                recognizer?.cancel()
+                                tts.stop()
+                                isListening = false
+                                isSpeaking = false
+                            }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(if (isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic, contentDescription = "Mute")
+                    Icon(
+                        if (isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                        contentDescription = "Mute",
+                        tint = if (isMuted) Color(0xFFFCD34D) else Color.White
+                    )
                 }
-                IconButton(
-                    onClick = onBack,
+
+                Box(
                     modifier = Modifier
-                        .size(64.dp)
+                        .height(58.dp)
+                        .shadow(16.dp, CircleShape, spotColor = Color(0x88DC2626))
                         .clip(CircleShape)
-                        .background(Color(0xFFB3261E))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFFDC2626), Color(0xFFB91C1C))))
+                        .clickable(onClick = onBack)
+                        .padding(horizontal = 32.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.CallEnd, contentDescription = "End", tint = Color.White)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Rounded.CallEnd, contentDescription = "End Call", tint = Color.White)
+                        Text("End Call", color = Color.White, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                    }
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   Brain,
   Check,
   CheckSquare,
@@ -32,20 +31,18 @@ import type {
   AppSettings,
   ChatMessage,
   Conversation,
-  HealthResponse,
   LiveSourceRef,
   MemoryItem,
   ProviderId,
-  ProviderInfo,
   TaskItem,
 } from "./types";
 
 type ActiveTab = "chat" | "live" | "tasks" | "memory";
 
 const STARTER_PROMPTS = [
+  "Compare top productivity apps with a table & chart",
   "Weather in New Delhi right now",
   "Convert 100 USD to INR",
-  "Top tech stories on Hacker News",
   "Explain Zero Trust in Hinglish",
 ];
 
@@ -70,12 +67,6 @@ export default function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
 
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [providers, setProviders] = useState<ProviderInfo[]>([]);
-  const [authRequired, setAuthRequired] = useState(false);
-  const [authenticated, setAuthenticated] = useState(true);
-  const [backendOffline, setBackendOffline] = useState(false);
-
   const abortRef = useRef<AbortController | null>(null);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -92,27 +83,6 @@ export default function App() {
   useEffect(() => storage.saveConversations(conversations), [conversations]);
   useEffect(() => storage.saveMemories(memories), [memories]);
   useEffect(() => storage.saveTasks(tasks), [tasks]);
-
-  const refreshBackendStatus = async () => {
-    try {
-      const [h, p, a] = await Promise.all([
-        apiClient.health(),
-        apiClient.providers(),
-        apiClient.authStatus(),
-      ]);
-      setHealth(h);
-      setProviders(p.providers);
-      setAuthRequired(a.authRequired);
-      setAuthenticated(a.authenticated);
-      setBackendOffline(false);
-    } catch {
-      setBackendOffline(true);
-    }
-  };
-
-  useEffect(() => {
-    void refreshBackendStatus();
-  }, []);
 
   const activeConv = conversations.find((c) => c.id === activeConvId) ?? null;
 
@@ -367,8 +337,6 @@ export default function App() {
     );
   };
 
-  const activeProviderInfo = providers.find((p) => p.id === settings.provider);
-
   const navItems: Array<{ id: ActiveTab; label: string; icon: typeof MessageSquare }> = [
     { id: "chat", label: "Chat", icon: MessageSquare },
     { id: "live", label: "Live Hub", icon: Compass },
@@ -531,13 +499,11 @@ export default function App() {
             className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs text-[var(--ink-muted)] hover:bg-[var(--surface-variant)]"
           >
             <span className="flex items-center gap-2">
-              <Settings className="h-4 w-4" /> Settings & Providers
+              <Settings className="h-4 w-4" /> Settings & About
             </span>
-            <span
-              className={`h-2 w-2 rounded-full ${
-                activeProviderInfo?.configured ? "bg-[var(--success)]" : "bg-[var(--warning)]"
-              }`}
-            />
+            <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--primary)]">
+              {settings.provider === "gemini" ? "Pro" : "Normal"}
+            </span>
           </button>
         </div>
       </aside>
@@ -554,33 +520,29 @@ export default function App() {
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] p-0.5 text-xs">
-              {(["groq", "gemini"] as ProviderId[]).map((p) => {
-                const info = providers.find((x) => x.id === p);
-                const selected = settings.provider === p;
+            <div className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-strong)] p-0.5 text-xs shadow-sm">
+              {(
+                [
+                  { id: "groq" as ProviderId, label: "Normal" },
+                  { id: "gemini" as ProviderId, label: "Pro" },
+                ] as const
+              ).map(({ id, label }) => {
+                const selected = settings.provider === id;
                 return (
                   <button
-                    key={p}
-                    onClick={() => setSettings((s) => ({ ...s, provider: p }))}
-                    className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition ${
+                    key={id}
+                    onClick={() => setSettings((s) => ({ ...s, provider: id }))}
+                    className={`rounded-full px-3.5 py-1 font-semibold transition ${
                       selected
-                        ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                        ? "bg-gradient-to-r from-[#2563EB] to-[#4338CA] text-white shadow"
                         : "text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        info?.configured ? "bg-emerald-300" : "bg-amber-300"
-                      }`}
-                    />
-                    {p === "groq" ? "Groq" : "Gemini"}
+                    {label}
                   </button>
                 );
               })}
             </div>
-            <span className="hidden font-mono text-[11px] text-[var(--ink-muted)] md:inline">
-              {activeProviderInfo?.activeModel ?? ""}
-            </span>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -594,8 +556,8 @@ export default function App() {
             )}
             <button
               onClick={() => setVoiceOpen(true)}
-              className="rounded-lg p-2 text-[var(--ink-muted)] hover:bg-[var(--surface-variant)] hover:text-[var(--primary)]"
-              aria-label="Voice session"
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-[#0284C7] to-[#0EA5E9] text-white shadow hover:opacity-90"
+              aria-label="Voice Call"
             >
               <Mic className="h-4 w-4" />
             </button>
@@ -608,27 +570,6 @@ export default function App() {
             </button>
           </div>
         </header>
-
-        {/* Honest Status Banners */}
-        {backendOffline && (
-          <div className="flex items-center gap-2 border-b border-[var(--warning)]/25 bg-amber-500/10 px-4 py-2 text-xs text-[var(--warning)]">
-            <AlertTriangle className="h-4 w-4 shrink-0" />
-            <span>
-              Backend API unreachable. Deploy to Vercel (with <code className="font-mono">/api</code>) or run local API dev server.
-            </span>
-          </div>
-        )}
-        {!backendOffline && authRequired && !authenticated && (
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--primary)]/25 bg-[var(--primary-soft)]/50 px-4 py-2 text-xs">
-            <span>Access token required to use AI endpoints.</span>
-            <button
-              onClick={() => setSettingsOpen(true)}
-              className="rounded-lg bg-[var(--primary)] px-3 py-1 font-medium text-[var(--on-primary)]"
-            >
-              Unlock
-            </button>
-          </div>
-        )}
 
         {/* Active View */}
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -648,33 +589,24 @@ export default function App() {
               <div className="flex-1 overflow-y-auto px-4 py-6">
                 {!activeConv || activeConv.messages.length === 0 ? (
                   <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center text-center">
-                    <BrandMark size={64} />
-                    <h2 className="mt-5 text-2xl font-semibold tracking-tight">
+                    <BrandMark size={76} />
+                    <h2 className="mt-5 text-3xl font-bold tracking-tight">
                       How can {settings.assistantName} help?
                     </h2>
                     <p className="mt-2 max-w-md text-sm text-[var(--ink-muted)]">
-                      Unified across Web & Android with shared personality, Groq & Gemini switching, voice interaction, and 10 live public APIs.
+                      Rich tables, visual charts, code highlights, bold voice calls & real-time world knowledge.
                     </p>
                     <div className="mt-7 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-2">
                       {STARTER_PROMPTS.map((p) => (
                         <button
                           key={p}
                           onClick={() => void sendMessage(p)}
-                          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface)] px-4 py-3 text-left text-sm transition hover:border-[var(--primary)]"
+                          className="glass-panel rounded-2xl px-4 py-3.5 text-left text-sm font-medium transition hover:border-[var(--primary)]"
                         >
                           {p}
                         </button>
                       ))}
                     </div>
-                    {activeProviderInfo && !activeProviderInfo.configured && (
-                      <p className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-[var(--warning)]">
-                        {activeProviderInfo.displayName} API key is not configured on the backend yet. Add{" "}
-                        <code className="font-mono">
-                          {settings.provider === "groq" ? "GROQ_API_KEY" : "GEMINI_API_KEY"}
-                        </code>{" "}
-                        in Vercel Environment Variables.
-                      </p>
-                    )}
                   </div>
                 ) : (
                   <div className="mx-auto max-w-3xl space-y-5">
@@ -684,12 +616,12 @@ export default function App() {
                         className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
                       >
                         <div
-                          className={`max-w-[88%] rounded-2xl px-4 py-3 sm:max-w-[78%] ${
+                          className={`max-w-[90%] rounded-3xl px-4 py-3 sm:max-w-[82%] ${
                             msg.role === "user"
-                              ? "bg-[var(--primary)] text-[var(--on-primary)]"
+                              ? "bg-gradient-to-br from-[#2563EB] to-[#4338CA] text-white shadow-md"
                               : msg.isError
                                 ? "border border-[var(--danger)]/40 bg-red-500/10 text-[var(--danger)]"
-                                : "border border-[var(--border-subtle)] bg-[var(--surface)]"
+                                : "glass-panel"
                           }`}
                         >
                           {msg.role === "assistant" && !msg.isError ? (
@@ -710,7 +642,7 @@ export default function App() {
                                   href={src.sourceUrl ?? "#"}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[10px] text-[var(--ink-muted)] hover:text-[var(--primary)]"
+                                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-strong)] px-2 py-0.5 text-[10px] text-[var(--ink-muted)] hover:text-[var(--primary)]"
                                 >
                                   {src.source}
                                   {src.sourceUrl && <ExternalLink className="h-2.5 w-2.5" />}
@@ -721,12 +653,14 @@ export default function App() {
 
                           <div
                             className={`mt-2 flex items-center justify-between gap-3 text-[10px] ${
-                              msg.role === "user" ? "text-white/70" : "text-[var(--ink-muted)]"
+                              msg.role === "user" ? "text-white/75" : "text-[var(--ink-muted)]"
                             }`}
                           >
                             <span className="font-mono">
                               {msg.channel === "VOICE" ? "VOICE · " : ""}
-                              {msg.provider ? `${msg.provider.toUpperCase()} · ` : ""}
+                              {msg.role === "assistant"
+                                ? `${msg.provider === "gemini" ? "Pro" : "Normal"} · `
+                                : ""}
                               {new Date(msg.createdAt).toLocaleTimeString([], {
                                 hour: "2-digit",
                                 minute: "2-digit",
@@ -743,11 +677,7 @@ export default function App() {
                                   className="rounded p-1 hover:bg-[var(--surface-variant)]"
                                   aria-label="Copy"
                                 >
-                                  {copiedId === msg.id ? (
-                                    <Check className="h-3 w-3" />
-                                  ) : (
-                                    <Copy className="h-3 w-3" />
-                                  )}
+                                  {copiedId === msg.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                                 </button>
                                 <button
                                   onClick={() => regenerateMessage(msg)}
@@ -768,13 +698,13 @@ export default function App() {
               </div>
 
               {/* Composer */}
-              <div className="border-t border-[var(--border-subtle)] bg-[var(--surface)]/90 px-4 py-3 backdrop-blur">
+              <div className="px-4 py-3">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
                     void sendMessage();
                   }}
-                  className="mx-auto flex max-w-3xl items-end gap-2 rounded-2xl border border-[var(--border)] bg-[var(--bg)] p-2"
+                  className="glass-panel mx-auto flex max-w-3xl items-end gap-2 rounded-3xl p-2"
                 >
                   <textarea
                     rows={1}
@@ -786,14 +716,14 @@ export default function App() {
                         void sendMessage();
                       }
                     }}
-                    placeholder={`Message ${settings.assistantName} (English / Hindi / Hinglish)…`}
-                    className="max-h-36 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-[var(--ink-muted)]"
+                    placeholder={`Ask ${settings.assistantName} anything…`}
+                    className="max-h-36 flex-1 resize-none bg-transparent px-3 py-2 text-sm outline-none placeholder:text-[var(--ink-muted)]"
                   />
                   {isStreaming ? (
                     <button
                       type="button"
                       onClick={() => abortRef.current?.abort()}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--danger)] text-white"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--danger)] text-white"
                       aria-label="Stop generation"
                     >
                       <Square className="h-4 w-4 fill-current" />
@@ -802,7 +732,7 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={!input.trim()}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-[var(--on-primary)] transition hover:opacity-90 disabled:opacity-40"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2563EB] to-[#4338CA] text-white shadow transition hover:opacity-90 disabled:opacity-40"
                       aria-label="Send"
                     >
                       <Send className="h-4 w-4" />
@@ -831,11 +761,6 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         settings={settings}
         onUpdateSettings={setSettings}
-        providers={providers}
-        health={health}
-        authenticated={authenticated}
-        authRequired={authRequired}
-        onAuthChanged={() => void refreshBackendStatus()}
       />
     </div>
   );

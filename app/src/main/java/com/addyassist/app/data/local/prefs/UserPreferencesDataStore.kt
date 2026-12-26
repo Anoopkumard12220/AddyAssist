@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.addyassist.app.domain.model.AssistantSettings
 import com.addyassist.app.domain.model.ThemeMode
 import com.addyassist.app.domain.model.UserPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -38,14 +39,15 @@ class UserPreferencesDataStore @Inject constructor(
             if (e is IOException) emit(emptyPreferences()) else throw e
         }
         .map { prefs ->
-            val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
+            val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.LIGHT.name
             val themeMode = runCatching { ThemeMode.valueOf(themeName) }
-                .getOrDefault(ThemeMode.SYSTEM)
+                .getOrDefault(ThemeMode.LIGHT)
+            val savedUrl = prefs[Keys.BACKEND_BASE_URL]?.trim().orEmpty()
             UserPreferences(
                 onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
                 themeMode = themeMode,
                 lastConversationId = prefs[Keys.LAST_CONVERSATION_ID],
-                backendBaseUrl = prefs[Keys.BACKEND_BASE_URL] ?: ""
+                backendBaseUrl = savedUrl.ifBlank { AssistantSettings.DEFAULT_BACKEND_URL }
             )
         }
 
@@ -65,7 +67,7 @@ class UserPreferencesDataStore @Inject constructor(
     }
 
     suspend fun setBackendBaseUrl(url: String) {
-        val normalized = url.trim().trimEnd('/')
+        val normalized = url.trim().trimEnd('/').ifBlank { AssistantSettings.DEFAULT_BACKEND_URL }
         context.userPreferencesDataStore.edit { it[Keys.BACKEND_BASE_URL] = normalized }
     }
 }

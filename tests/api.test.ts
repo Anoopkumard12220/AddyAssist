@@ -60,18 +60,20 @@ describe("AddyAssist Serverless API", () => {
     assert.equal(json.publicToolsAvailable, 10);
   });
 
-  it("GET /api/providers returns Groq and Gemini with verified default models", async () => {
+  it("GET /api/providers returns clean Normal and Pro modes without exposing vendor names", async () => {
     const res = await fetch(`${baseUrl}/api/providers`);
     assert.equal(res.status, 200);
     const json = (await res.json()) as {
-      providers: Array<{ id: string; configured: boolean; defaultModel: string }>;
+      modes: Array<{ mode: string; label: string; available: boolean }>;
     };
-    const groq = json.providers.find((p) => p.id === "groq");
-    const gemini = json.providers.find((p) => p.id === "gemini");
-    assert.equal(groq?.configured, false);
-    assert.equal(groq?.defaultModel, "openai/gpt-oss-120b");
-    assert.equal(gemini?.configured, false);
-    assert.equal(gemini?.defaultModel, "gemini-3.5-flash-lite");
+    const normal = json.modes.find((m) => m.mode === "normal");
+    const pro = json.modes.find((m) => m.mode === "pro");
+    assert.equal(normal?.label, "Normal");
+    assert.equal(normal?.available, false);
+    assert.equal(pro?.label, "Pro");
+    assert.equal(pro?.available, false);
+    assert.ok(!JSON.stringify(json).includes("gpt-oss"));
+    assert.ok(!JSON.stringify(json).includes("gemini-3.5"));
   });
 
   it("resolveModelForProvider rejects cross-provider mismatches", () => {

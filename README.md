@@ -1,37 +1,31 @@
 # AddyAssist
 
-**Dual-Platform Personal AI Agent — Native Android APK + Responsive Web PWA + Vercel Serverless Backend**
+**Personal AI Assistant — Native Android APK & Web PWA**
 
-AddyAssist gives you one unified personal AI assistant across your Android phone and any modern browser, backed by a single secure Vercel serverless backend with **Groq** and **Google Gemini** switching, voice interaction, local tasks & approved memory, and **10 keyless live public APIs**.
-
-> **Current Status:** **v1.0.0 — Full Stack Implemented**  
-> Vercel backend (`api/`), Web PWA (`web/`), Native Android App (`app/`), and GitHub Actions APK workflow (`.github/workflows/android-build.yml`) are built and ready to deploy.  
-> See [`docs/PROJECT_STATE.md`](./docs/PROJECT_STATE.md) for verified build/test status and honest limitations.
+A flagship personal AI assistant featuring **Liquid Glass Light & Dark themes**, rich ChatGPT-Pro level formatting (**tables, animated bar charts, syntax-highlighted code editors, callout cards**), **Normal & Pro modes**, **deep bold male voice calls**, smart tasks, approved memory, and real-time world knowledge.
 
 ---
 
-## Key Capabilities
-- **Dual AI Providers (Server-Side Keys Only):** Switch between **Groq** (`openai/gpt-oss-120b` default) and **Google Gemini** (`gemini-3.5-flash-lite` default), test live connections, and never silently fall back on errors.
-- **Shared Personality Across Platforms:** Both Android and Web use the exact same modular prompt ([`app/src/main/assets/addyassist_system_prompt.txt`](./app/src/main/assets/addyassist_system_prompt.txt)) supporting English, Hindi, and Hinglish.
-- **10 Keyless Public APIs Built In:** Live Weather (Open-Meteo), Wikipedia summaries, Free Dictionary, ECB Currency Rates (Frankfurter), Hacker News tech stories, CoinGecko Crypto prices, REST Countries, Public Holidays (Nager.Date), Open Library Books, and Advice Slip — usable directly in **Live Hub** and auto-grounded in AI chat.
-- **Responsive PWA Web App:** Installable, SSE streaming chat with Stop/Regenerate/Copy, safe pure-React Markdown renderer, Web Speech API voice call modal, tasks, and approved memory.
-- **Native Android APK:** Kotlin + Jetpack Compose + Material 3 + Room v1 + Hilt + native `SpeechRecognizer`/`TextToSpeech` + `AlarmManager` notifications + Android Keystore AES-256-GCM access token storage + offline `LocalDemoProvider`.
-- **Automated CI:** GitHub Actions verifies the backend & web PWA and uploads downloadable `AddyAssist-debug-apk` artifacts with zero API keys required.
+## Download & Use Now
+
+- **Android APK (v2.0.0 — Ready to Install):**  
+  [Download AddyAssist-v2.0.apk](https://github.com/Anoopkumard12220/AddyAssist/raw/main/releases/AddyAssist-v2.0.apk)
+  *(Pre-connected — install and start chatting immediately with zero setup!)*
+- **Web App (PWA):**  
+  [https://addyassist.vercel.app](https://addyassist.vercel.app)
 
 ---
 
-## Documentation Index
+## Highlights (v2.0)
+- **Liquid Glass UI:** Luminous Pearl Light (default) & Obsidian Sapphire Dark themes with custom ambient glass wallpapers and a sculpted 3D crystal app icon.
+- **Two Seamless Modes:** Switch anytime between **Normal** (fast everyday intelligence) and **Pro** (deep reasoning & structured synthesis).
+- **Rich Visual Answers:** Real GFM tables, animated bar chart cards, callout cards, and copyable syntax-highlighted code editor cards natively in Jetpack Compose and React.
+- **Bold Male Voice Call:** Celestial studio call screen with an RMS-reactive animated orb, studio deep baritone tuning (`Bold Male`, `Deep Executive`, `Natural`), live captions, and in-app **Test Voice** studio.
+- **Smart Tasks & Approved Memory:** Natural-language English/Hinglish scheduling with local reminders + user-controlled personal memory.
+- **Real-Time World Hub:** Live weather, currency rates, Wikipedia, dictionary, tech headlines, crypto prices, countries, holidays, books, and daily insights.
+- **Privacy & Legal:** Built-in Privacy Policy and Terms of Use; zero ads or tracking SDKs; microphone & notifications requested strictly when used.
 
-| Document | Purpose |
-| :--- | :--- |
-| [`docs/PROJECT_STATE.md`](./docs/PROJECT_STATE.md) | Live source of truth for completed work, tests, and limits |
-| [`docs/VERCEL_DEPLOYMENT.md`](./docs/VERCEL_DEPLOYMENT.md) | Step-by-step Vercel deploy, env vars, API reference, troubleshooting |
-| [`docs/WEB_ARCHITECTURE.md`](./docs/WEB_ARCHITECTURE.md) | Mermaid architecture diagram & web PWA design |
-| [`docs/ANDROID_BACKEND_CONNECTION.md`](./docs/ANDROID_BACKEND_CONNECTION.md) | Connecting the Android APK to your Vercel backend |
-| [`docs/AI_BRAIN.md`](./docs/AI_BRAIN.md) | Full behavioral, personality, multilingual & safety spec |
-| [`docs/AI_PROVIDER_INTEGRATION.md`](./docs/AI_PROVIDER_INTEGRATION.md) | Groq & Gemini integration contract |
-| [`docs/SECURITY.md`](./docs/SECURITY.md) | Security architecture, auth model & controls checklist |
-| [`docs/PRIVACY_POLICY.md`](./docs/PRIVACY_POLICY.md) | Accurate privacy behavior across Android, Web & API |
-| [`docs/KNOWN_LIMITATIONS.md`](./docs/KNOWN_LIMITATIONS.md) | Honest limitations (serverless rate limits, live keys, OEM voice) |
-| [`docs/BUILD_GUIDE.md`](./docs/BUILD_GUIDE.md) | Local & GitHub Actions build instructions |
-| [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Versioned change history |
+---
+
+## Created By
+**Anoop Dubey** — [Portfolio](https://anoopdubey.vercel.app) · [LinkedIn](https://www.linkedin.com/in/anoop-dubey-4a52a5380)

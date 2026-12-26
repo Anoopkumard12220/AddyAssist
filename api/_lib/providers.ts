@@ -1,6 +1,7 @@
 import {
   getGeminiApiKey,
   getGroqApiKey,
+  getPublicModeLabel,
   resolveModelForProvider,
   type ProviderId,
 } from "./config.js";
@@ -41,30 +42,35 @@ export class ProviderError extends Error {
   }
 }
 
+function isReasoningModel(model: string): boolean {
+  const m = model.toLowerCase();
+  return m.includes("gpt-oss") || m.includes("qwen3") || m.includes("r1");
+}
+
 function getApiKeyOrThrow(provider: ProviderId): string {
   const key = provider === "groq" ? getGroqApiKey() : getGeminiApiKey();
   if (!key) {
-    const envName = provider === "groq" ? "GROQ_API_KEY" : "GEMINI_API_KEY";
+    const modeName = getPublicModeLabel(provider);
     throw new ProviderError(
       provider,
       503,
       "PROVIDER_NOT_CONFIGURED",
-      `${provider === "groq" ? "Groq" : "Google Gemini"} is not configured on the backend. Add ${envName} in Vercel Environment Variables.`
+      `${modeName} mode is currently unavailable. Please try again later or switch modes.`
     );
   }
   return key;
 }
 
 function mapUpstreamStatus(provider: ProviderId, status: number, bodyText: string): ProviderError {
-  const label = provider === "groq" ? "Groq" : "Google Gemini";
-  const safeSnippet = sanitizeErrorMessage(bodyText).slice(0, 180);
+  const modeName = getPublicModeLabel(provider);
+  const safeSnippet = sanitizeErrorMessage(bodyText).slice(0, 140);
 
   if (status === 401 || status === 403) {
     return new ProviderError(
       provider,
       401,
       "INVALID_API_KEY",
-      `${label} rejected the configured API key (HTTP ${status}). Verify your key in Vercel Environment Variables.`
+      `${modeName} mode authentication failed. Please contact the administrator.`
     );
   }
   if (status === 404) {
@@ -72,7 +78,7 @@ function mapUpstreamStatus(provider: ProviderId, status: number, bodyText: strin
       provider,
       400,
       "MODEL_NOT_FOUND",
-      `${label} model was not found or is unavailable for your account (HTTP 404). ${safeSnippet}`
+      `${modeName} mode is temporarily misconfigured. ${safeSnippet}`
     );
   }
   if (status === 429) {
@@ -80,14 +86,14 @@ function mapUpstreamStatus(provider: ProviderId, status: number, bodyText: strin
       provider,
       429,
       "RATE_LIMITED",
-      `${label} rate limit reached (HTTP 429). Wait briefly or switch providers manually.`
+      `${modeName} mode is busy right now. Please wait a moment or try switching modes.`
     );
   }
   return new ProviderError(
     provider,
     502,
     "UPSTREAM_ERROR",
-    `${label} API error (HTTP ${status}). ${safeSnippet}`
+    `${modeName} mode encountered a temporary error (HTTP ${status}).`
   );
 }
 
@@ -102,6 +108,20 @@ export async function generateCompletion(
   const model = modelRes.model;
 
   if (req.provider === "groq") {
+    const bodyObj: Record<string, unknown> = {
+      model,
+      messages: [{ role: "system", content: req.systemPrompt }, ...req.messages],
+      temperature: req.temperature ?? 0.6,
+      // Give reasoning models (gpt-oss-120b) generous room so internal reasoning never starves content
+      max_tokens: isReasoningModel(model)
+        ? Math.max(req.maxTokens ?? 1400, 256)
+        : req.maxTokens ?? 1400,
+      stream: false,
+    };
+    if (isReasoningModel(model)) {
+      bodyObj.reasoning_effort = "low";
+    }
+
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       signal: req.signal,
@@ -109,13 +129,7 @@ export async function generateCompletion(
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: req.systemPrompt }, ...req.messages],
-        temperature: req.temperature ?? 0.6,
-        max_tokens: req.maxTokens ?? 1400,
-        stream: false,
-      }),
+      body: JSON.stringify(bodyObj),
     });
 
     if (!response.ok) {
@@ -124,12 +138,20 @@ export async function generateCompletion(
 
     const json = (await response.json()) as {
       model?: string;
-      choices?: Array<{ message?: { content?: string } }>;
+      choices?: Array<{
+        message?: { content?: string | null; reasoning?: string | null };
+      }>;
       usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
     };
-    const text = json.choices?.[0]?.message?.content?.trim() ?? "";
+    const msg = json.choices?.[0]?.message;
+    const text = (msg?.content ?? "").trim() || "";
     if (!text) {
-      throw new ProviderError("groq", 502, "EMPTY_RESPONSE", "Groq returned an empty response.");
+      throw new ProviderError(
+        "groq",
+        502,
+        "EMPTY_RESPONSE",
+        "Normal mode returned an empty response. Please retry."
+      );
     }
     return {
       provider: "groq",
@@ -163,8 +185,8 @@ export async function generateCompletion(
         parts: [{ text: m.content }],
       })),
       generationConfig: {
-        temperature: req.temperature ?? 0.6,
-        maxOutputTokens: req.maxTokens ?? 1400,
+        temperature: req.temperature ?? 0.65,
+        maxOutputTokens: req.maxTokens ?? 1800,
       },
     }),
   });
@@ -189,7 +211,12 @@ export async function generateCompletion(
       .join("")
       .trim() ?? "";
   if (!text) {
-    throw new ProviderError("gemini", 502, "EMPTY_RESPONSE", "Google Gemini returned an empty response.");
+    throw new ProviderError(
+      "gemini",
+      502,
+      "EMPTY_RESPONSE",
+      "Pro mode returned an empty response. Please retry."
+    );
   }
   return {
     provider: "gemini",
@@ -217,6 +244,19 @@ export async function streamCompletion(
   const model = modelRes.model;
 
   if (req.provider === "groq") {
+    const bodyObj: Record<string, unknown> = {
+      model,
+      messages: [{ role: "system", content: req.systemPrompt }, ...req.messages],
+      temperature: req.temperature ?? 0.6,
+      max_tokens: isReasoningModel(model)
+        ? Math.max(req.maxTokens ?? 1800, 512)
+        : req.maxTokens ?? 1800,
+      stream: true,
+    };
+    if (isReasoningModel(model)) {
+      bodyObj.reasoning_effort = "low";
+    }
+
     const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       signal: req.signal,
@@ -224,29 +264,36 @@ export async function streamCompletion(
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
       },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: req.systemPrompt }, ...req.messages],
-        temperature: req.temperature ?? 0.6,
-        max_tokens: req.maxTokens ?? 1400,
-        stream: true,
-      }),
+      body: JSON.stringify(bodyObj),
     });
 
     if (!response.ok) {
       throw mapUpstreamStatus("groq", response.status, await response.text());
     }
     if (!response.body) {
-      throw new ProviderError("groq", 502, "NO_STREAM", "Groq did not return a readable stream.");
+      throw new ProviderError("groq", 502, "NO_STREAM", "Streaming unavailable.");
     }
 
-    const fullText = await consumeSseLines(response.body, (dataStr) => {
-      if (dataStr === "[DONE]") return null;
-      const chunk = JSON.parse(dataStr) as {
-        choices?: Array<{ delta?: { content?: string } }>;
-      };
-      return chunk.choices?.[0]?.delta?.content ?? "";
-    }, onDelta);
+    const fullText = await consumeSseLines(
+      response.body,
+      (dataStr) => {
+        if (dataStr === "[DONE]") return null;
+        const chunk = JSON.parse(dataStr) as {
+          choices?: Array<{ delta?: { content?: string | null } }>;
+        };
+        return chunk.choices?.[0]?.delta?.content ?? "";
+      },
+      onDelta
+    );
+
+    if (!fullText.trim()) {
+      throw new ProviderError(
+        "groq",
+        502,
+        "EMPTY_RESPONSE",
+        "Normal mode returned an empty response. Please try again."
+      );
+    }
 
     return { provider: "groq", model, text: fullText };
   }
@@ -269,8 +316,8 @@ export async function streamCompletion(
         parts: [{ text: m.content }],
       })),
       generationConfig: {
-        temperature: req.temperature ?? 0.6,
-        maxOutputTokens: req.maxTokens ?? 1400,
+        temperature: req.temperature ?? 0.65,
+        maxOutputTokens: req.maxTokens ?? 2000,
       },
     }),
   });
@@ -279,19 +326,23 @@ export async function streamCompletion(
     throw mapUpstreamStatus("gemini", response.status, await response.text());
   }
   if (!response.body) {
-    throw new ProviderError("gemini", 502, "NO_STREAM", "Google Gemini did not return a readable stream.");
+    throw new ProviderError("gemini", 502, "NO_STREAM", "Streaming unavailable.");
   }
 
-  const fullText = await consumeSseLines(response.body, (dataStr) => {
-    const chunk = JSON.parse(dataStr) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    return (
-      chunk.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text ?? "")
-        .join("") ?? ""
-    );
-  }, onDelta);
+  const fullText = await consumeSseLines(
+    response.body,
+    (dataStr) => {
+      const chunk = JSON.parse(dataStr) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      return (
+        chunk.candidates?.[0]?.content?.parts
+          ?.map((p) => p.text ?? "")
+          .join("") ?? ""
+      );
+    },
+    onDelta
+  );
 
   return { provider: "gemini", model, text: fullText };
 }
@@ -321,9 +372,7 @@ async function consumeSseLines(
       if (!payload) continue;
       try {
         const delta = extractDelta(payload);
-        if (delta === null) {
-          return fullText;
-        }
+        if (delta === null) return fullText;
         if (delta.length > 0) {
           fullText += delta;
           onDelta(delta);
@@ -342,16 +391,19 @@ export async function testProviderConnection(
 ): Promise<{
   ok: boolean;
   provider: ProviderId;
+  mode: string;
   model: string;
   latencyMs: number;
   message: string;
   errorCode?: string;
 }> {
   const modelRes = resolveModelForProvider(provider, requestedModel);
+  const modeName = getPublicModeLabel(provider);
   if (!modelRes.ok) {
     return {
       ok: false,
       provider,
+      mode: modeName.toLowerCase(),
       model: requestedModel ?? "",
       latencyMs: 0,
       message: modelRes.error,
@@ -362,14 +414,15 @@ export async function testProviderConnection(
   const started = Date.now();
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12_000);
+    const timer = setTimeout(() => controller.abort(), 14_000);
     try {
       await generateCompletion({
         provider,
         model: modelRes.model,
-        systemPrompt: "Respond with the single word OK.",
+        systemPrompt: "Reply with the single word Ready.",
         messages: [{ role: "user", content: "Ping" }],
-        maxTokens: 16,
+        // Enough room for reasoning models like openai/gpt-oss-120b!
+        maxTokens: 256,
         temperature: 0,
         signal: controller.signal,
       });
@@ -379,9 +432,10 @@ export async function testProviderConnection(
     return {
       ok: true,
       provider,
+      mode: modeName.toLowerCase(),
       model: modelRes.model,
       latencyMs: Date.now() - started,
-      message: `Connected to ${provider === "groq" ? "Groq" : "Google Gemini"} (${modelRes.model}).`,
+      message: `${modeName} mode is online and responsive.`,
     };
   } catch (err) {
     const latencyMs = Date.now() - started;
@@ -389,6 +443,7 @@ export async function testProviderConnection(
       return {
         ok: false,
         provider,
+        mode: modeName.toLowerCase(),
         model: modelRes.model,
         latencyMs,
         message: err.message,
@@ -398,6 +453,7 @@ export async function testProviderConnection(
     return {
       ok: false,
       provider,
+      mode: modeName.toLowerCase(),
       model: modelRes.model,
       latencyMs,
       message: sanitizeErrorMessage(err),

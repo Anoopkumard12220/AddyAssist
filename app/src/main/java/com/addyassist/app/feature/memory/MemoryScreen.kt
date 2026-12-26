@@ -100,12 +100,12 @@ fun MemoryScreen(
             it.category.displayName.contains(search, ignoreCase = true)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-    ) {
+    com.addyassist.app.core.designsystem.GlassBackdrop {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
         Text("Personal Memory", style = MaterialTheme.typography.headlineMedium)
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -197,6 +197,7 @@ fun MemoryScreen(
                     }
                 }
             }
+        }
         }
     }
 }

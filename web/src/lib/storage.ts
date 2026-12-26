@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   assistantName: "AddyAssist",
   personality: "BALANCED",
   language: "AUTO",
-  theme: "SYSTEM",
+  theme: "LIGHT",
   provider: "groq",
   enablePublicTools: true,
   voiceAutoSpeak: true,

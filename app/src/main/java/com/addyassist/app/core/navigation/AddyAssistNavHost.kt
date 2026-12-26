@@ -105,7 +105,10 @@ fun AddyAssistNavHost(
                         color = MaterialTheme.colorScheme.outlineVariant
                     )
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = if (com.addyassist.app.core.designsystem.LocalIsDarkTheme.current)
+                            androidx.compose.ui.graphics.Color(0xD60A1120)
+                        else
+                            androidx.compose.ui.graphics.Color(0xE8FFFFFF),
                         tonalElevation = 0.dp
                     ) {
                         bottomDestinations.forEach { dest ->

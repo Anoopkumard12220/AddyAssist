@@ -191,7 +191,7 @@ private fun WelcomeStep() {
     ) {
         AddyBrandMark(size = 64.dp)
         Spacer(modifier = Modifier.height(24.dp))
-        ProviderStatusPill(label = "Local-First · Offline Demo Ready")
+        ProviderStatusPill(label = "Personal AI · Voice · Insights")
         Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = "Meet AddyAssist",
@@ -200,7 +200,7 @@ private fun WelcomeStep() {
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = "A calm personal AI agent workspace designed to live on your device—ready for offline use today and provider upgrades when you choose.",
+            text = "Your calm, intelligent personal assistant — built for rich answers, live voice calls, tasks, and everyday focus.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -208,20 +208,20 @@ private fun WelcomeStep() {
 
         FeatureHighlightRow(
             icon = Icons.Rounded.Lock,
-            title = "Private local storage",
-            subtitle = "No required account, tracking, or paid API. Conversations, tasks, and memories stay on your device."
+            title = "Private by design",
+            subtitle = "Your conversations, tasks, and approved memories stay neatly organized under your control."
         )
         Spacer(modifier = Modifier.height(16.dp))
         FeatureHighlightRow(
             icon = Icons.Rounded.Translate,
             title = "English, Hindi & Hinglish",
-            subtitle = "Built around a modular AI brain specification ready for multilingual conversations."
+            subtitle = "Effortlessly switch languages mid-conversation with rich tables, charts, and code."
         )
         Spacer(modifier = Modifier.height(16.dp))
         FeatureHighlightRow(
             icon = Icons.Rounded.RecordVoiceOver,
-            title = "Voice & automation ready",
-            subtitle = "Architected for in-app voice sessions, reminders, and future Groq / n8n integrations."
+            title = "Bold live voice calls",
+            subtitle = "Enjoy natural, deep male voice conversations anytime with one tap."
         )
     }
 }

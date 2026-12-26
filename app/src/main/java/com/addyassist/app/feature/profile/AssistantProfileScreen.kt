@@ -1,16 +1,33 @@
 package com.addyassist.app.feature.profile
 
-import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.WorkOutline
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -19,24 +36,34 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.addyassist.app.BuildConfig
 import com.addyassist.app.core.designsystem.AddyBrandMark
-import com.addyassist.app.core.designsystem.AddySectionCard
 import com.addyassist.app.core.designsystem.AddySectionLabel
 import com.addyassist.app.core.designsystem.AddySettingRow
+import com.addyassist.app.core.designsystem.GlassBackdrop
+import com.addyassist.app.core.designsystem.LiquidGlassCard
 import com.addyassist.app.core.designsystem.ProviderStatusPill
 import com.addyassist.app.domain.model.AssistantSettings
 import com.addyassist.app.domain.repository.SettingsRepository
@@ -51,22 +78,11 @@ class AssistantProfileViewModel @Inject constructor(
     settingsRepository: SettingsRepository
 ) : ViewModel() {
     val settings: StateFlow<AssistantSettings> = settingsRepository.assistantSettings
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = AssistantSettings()
-        )
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssistantSettings())
 }
 
-private data class PromptAssetInfo(val sections: List<String>, val lineCount: Int)
-
-private fun readPromptAssetInfo(context: Context): PromptAssetInfo = runCatching {
-    val lines = context.assets.open("addyassist_system_prompt.txt").bufferedReader().use { it.readLines() }
-    val sections = lines
-        .filter { it.startsWith("[[SECTION:") && it.endsWith("]]") }
-        .map { it.removePrefix("[[SECTION:").removeSuffix("]]") }
-    PromptAssetInfo(sections = sections, lineCount = lines.size)
-}.getOrDefault(PromptAssetInfo(emptyList(), 0))
+private const val PORTFOLIO_URL = "https://anoopdubey.vercel.app"
+private const val LINKEDIN_URL = "https://www.linkedin.com/in/anoop-dubey-4a52a5380"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,109 +93,178 @@ fun AssistantProfileScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val promptInfo = remember { readPromptAssetInfo(context) }
+    var showPrivacy by remember { mutableStateOf(false) }
+    var showTerms by remember { mutableStateOf(false) }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                ),
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                title = { Text("Assistant Profile") }
-            )
+    fun openExternal(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            AddyBrandMark(size = 72.dp)
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = settings.assistantName,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ProviderStatusPill(label = "Offline · Local Demo Mode")
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Personal AI agent identity configured locally. Real LLM reasoning activates only when you connect a provider later.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+    }
 
-            Spacer(modifier = Modifier.height(24.dp))
-            AddySectionLabel(text = "Active configuration", modifier = Modifier.fillMaxWidth())
-            AddySectionCard {
-                AddySettingRow(
-                    title = "Personality preset",
-                    subtitle = settings.personalityPreset.summary,
-                    trailingText = settings.personalityPreset.displayName
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                AddySettingRow(
-                    title = "Language mode",
-                    subtitle = settings.languagePreference.description,
-                    trailingText = settings.languagePreference.displayName
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                AddySettingRow(
-                    title = "Voice locale",
-                    subtitle = "Speech rate ${java.lang.String.format(java.util.Locale.US, "%.1fx", settings.voiceSpeechRate)} · Pitch ${java.lang.String.format(java.util.Locale.US, "%.1fx", settings.voicePitch)}",
-                    trailingText = settings.voiceLocaleTag
+    GlassBackdrop {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    title = { Text("About AddyAssist") }
                 )
             }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                AddyBrandMark(size = 86.dp)
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = settings.assistantName,
+                    style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                ProviderStatusPill(label = "Version ${BuildConfig.VERSION_NAME} · ${settings.activeModeLabel} Mode")
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    text = "A calm, intelligent personal assistant designed for deep answers, structured charts & tables, real-time voice conversations, and effortless daily organization.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
 
-            Spacer(modifier = Modifier.height(20.dp))
-            AddySectionLabel(text = "AI brain prompt asset", modifier = Modifier.fillMaxWidth())
-            AddySectionCard {
-                Text(
-                    text = "addyassist_system_prompt.txt",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${promptInfo.sections.size} modular sections · ${promptInfo.lineCount} lines bundled in assets. (Note: prompt rules are not a locally trained model.)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (promptInfo.sections.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    promptInfo.sections.forEach { section ->
-                        Text(
-                            text = "• $section",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 2.dp)
+                Spacer(modifier = Modifier.height(24.dp))
+                AddySectionLabel(text = "Developer", modifier = Modifier.fillMaxWidth())
+                LiquidGlassCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF4338CA)))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Designed & Built by", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Anoop Dubey", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Clean clickable icon buttons (NO raw URL text displayed!)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CreatorLinkButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.Language,
+                            label = "Portfolio",
+                            bgBrush = Brush.linearGradient(listOf(Color(0xFF2563EB), Color(0xFF4338CA))),
+                            onClick = { openExternal(PORTFOLIO_URL) }
+                        )
+                        CreatorLinkButton(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Rounded.WorkOutline,
+                            label = "LinkedIn",
+                            bgBrush = Brush.linearGradient(listOf(Color(0xFF0A66C2), Color(0xFF0284C7))),
+                            onClick = { openExternal(LINKEDIN_URL) }
                         )
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(20.dp))
-            Button(
-                onClick = onOpenSettings,
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large
-            ) {
-                Text("Edit in Settings")
+                Spacer(modifier = Modifier.height(20.dp))
+                AddySectionLabel(text = "Legal & preferences", modifier = Modifier.fillMaxWidth())
+                LiquidGlassCard {
+                    AddySettingRow(
+                        title = "Privacy Policy",
+                        subtitle = "Your conversations and preferences stay private",
+                        icon = Icons.Rounded.Shield,
+                        onClick = { showPrivacy = true }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    AddySettingRow(
+                        title = "Terms of Use",
+                        subtitle = "Responsible usage guidelines",
+                        icon = Icons.Rounded.Description,
+                        onClick = { showTerms = true }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+                Button(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Text("Open Settings")
+                }
+                Spacer(modifier = Modifier.height(18.dp))
             }
-            Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    if (showPrivacy) {
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            title = { Text("Privacy Policy") },
+            text = {
+                Text(
+                    "• Your conversations, tasks, and memories are stored privately on your device.\n" +
+                        "• Zero ads, zero tracking, zero hidden background recording.\n" +
+                        "• Voice and reminder permissions are requested strictly when you use them."
+                )
+            },
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("Close") } }
+        )
+    }
+    if (showTerms) {
+        AlertDialog(
+            onDismissRequest = { showTerms = false },
+            title = { Text("Terms of Use") },
+            text = {
+                Text(
+                    "AddyAssist provides informational AI assistance. It does not replace certified medical, legal, or financial advice. Avoid storing sensitive passwords or financial secrets inside chats or memories."
+                )
+            },
+            confirmButton = { TextButton(onClick = { showTerms = false }) { Text("Close") } }
+        )
+    }
+}
+
+@Composable
+private fun CreatorLinkButton(
+    modifier: Modifier,
+    icon: ImageVector,
+    label: String,
+    bgBrush: Brush,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgBrush)
+            .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(label, color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))
     }
 }

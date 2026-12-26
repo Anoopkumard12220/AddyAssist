@@ -1,16 +1,19 @@
 export type ProviderId = "groq" | "gemini";
+export type AssistantMode = "normal" | "pro";
 
 export interface ProviderModelConfig {
   id: ProviderId;
+  mode: AssistantMode;
   displayName: string;
+  modeLabel: string;
+  tagline: string;
   defaultModel: string;
   recommendedModels: string[];
   configured: boolean;
   activeModel: string;
-  apiBase: string;
-  docsUrl: string;
 }
 
+// Official active defaults (verified Dec 2026)
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 export const GROQ_RECOMMENDED_MODELS = [
   "openai/gpt-oss-120b",
@@ -35,6 +38,30 @@ export function isProviderId(value: unknown): value is ProviderId {
   return value === "groq" || value === "gemini";
 }
 
+/**
+ * Maps public consumer mode names ("normal" / "pro") AND internal provider IDs
+ * cleanly without exposing vendor names in the user interface.
+ */
+export function resolveProviderFromInput(value: unknown): ProviderId | null {
+  if (typeof value !== "string") return null;
+  const norm = value.trim().toLowerCase();
+  if (norm === "normal" || norm === "core" || norm === "fast" || norm === "groq") {
+    return "groq";
+  }
+  if (norm === "pro" || norm === "ultra" || norm === "gemini") {
+    return "gemini";
+  }
+  return null;
+}
+
+export function getPublicModeForProvider(provider: ProviderId): AssistantMode {
+  return provider === "gemini" ? "pro" : "normal";
+}
+
+export function getPublicModeLabel(provider: ProviderId): string {
+  return provider === "gemini" ? "Pro" : "Normal";
+}
+
 export function getGroqApiKey(): string | null {
   const key = process.env.GROQ_API_KEY?.trim();
   return key && key.length > 0 ? key : null;
@@ -47,8 +74,8 @@ export function getGeminiApiKey(): string | null {
 
 export function getDefaultProvider(): ProviderId {
   const raw = process.env.DEFAULT_AI_PROVIDER?.trim().toLowerCase();
-  if (raw === "gemini") return "gemini";
-  if (raw === "groq") return "groq";
+  if (raw === "gemini" || raw === "pro") return "gemini";
+  if (raw === "groq" || raw === "normal") return "groq";
   if (!getGroqApiKey() && getGeminiApiKey()) return "gemini";
   return "groq";
 }
@@ -69,15 +96,14 @@ export function resolveModelForProvider(
   if (!isValidModelId(candidate)) {
     return {
       ok: false,
-      error: `Invalid model ID format for ${provider}. Only alphanumeric characters and . _ : / - are allowed.`,
+      error: "Invalid model identifier format.",
     };
   }
 
-  // Cross-provider sanity check to catch obvious mismatches early
   if (provider === "groq" && candidate.toLowerCase().startsWith("gemini-")) {
     return {
       ok: false,
-      error: `Model "${candidate}" is a Gemini model and cannot be used with Groq.`,
+      error: `Model "${candidate}" is incompatible with Normal mode.`,
     };
   }
   if (
@@ -86,7 +112,7 @@ export function resolveModelForProvider(
   ) {
     return {
       ok: false,
-      error: `Model "${candidate}" does not look like a Google Gemini model ID.`,
+      error: `Model "${candidate}" is incompatible with Pro mode.`,
     };
   }
 
@@ -100,23 +126,25 @@ export function getProviderConfigs(): ProviderModelConfig[] {
   return [
     {
       id: "groq",
-      displayName: "Groq",
+      mode: "normal",
+      displayName: "Normal",
+      modeLabel: "Normal · Fast Intelligence",
+      tagline: "Instant everyday answers, planning & live lookups",
       defaultModel: DEFAULT_GROQ_MODEL,
       recommendedModels: GROQ_RECOMMENDED_MODELS,
       configured: Boolean(getGroqApiKey()),
       activeModel: groqModelRes.ok ? groqModelRes.model : DEFAULT_GROQ_MODEL,
-      apiBase: "https://api.groq.com/openai/v1",
-      docsUrl: "https://console.groq.com/docs/models",
     },
     {
       id: "gemini",
-      displayName: "Google Gemini",
+      mode: "pro",
+      displayName: "Pro",
+      modeLabel: "Pro · Deep Reasoning",
+      tagline: "Rich structured analysis, code architecture & complex synthesis",
       defaultModel: DEFAULT_GEMINI_MODEL,
       recommendedModels: GEMINI_RECOMMENDED_MODELS,
       configured: Boolean(getGeminiApiKey()),
       activeModel: geminiModelRes.ok ? geminiModelRes.model : DEFAULT_GEMINI_MODEL,
-      apiBase: "https://generativelanguage.googleapis.com/v1beta",
-      docsUrl: "https://aistudio.google.com/docs/models",
     },
   ];
 }

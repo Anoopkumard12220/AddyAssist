@@ -1,13 +1,11 @@
 import { useState } from "react";
-import { CheckCircle2, Loader2, LogOut, ShieldCheck, X, XCircle } from "lucide-react";
-import { apiClient } from "../lib/apiClient";
+import { Globe, Linkedin, ShieldCheck, X } from "lucide-react";
+import { BrandMark } from "./BrandMark";
 import type {
   AppSettings,
-  HealthResponse,
   LanguagePreference,
   PersonalityPreset,
   ProviderId,
-  ProviderInfo,
   ThemeMode,
 } from "../types";
 
@@ -16,165 +14,73 @@ interface Props {
   onClose: () => void;
   settings: AppSettings;
   onUpdateSettings: (next: AppSettings) => void;
-  providers: ProviderInfo[];
-  health: HealthResponse | null;
-  authenticated: boolean;
-  authRequired: boolean;
-  onAuthChanged: () => void;
 }
 
-export function SettingsModal({
-  open,
-  onClose,
-  settings,
-  onUpdateSettings,
-  providers,
-  health,
-  authenticated,
-  authRequired,
-  onAuthChanged,
-}: Props) {
-  const [testing, setTesting] = useState<ProviderId | null>(null);
-  const [testResult, setTestResult] = useState<Record<string, { ok: boolean; message: string; latencyMs: number }>>({});
-  const [tokenInput, setTokenInput] = useState("");
-  const [authMsg, setAuthMsg] = useState<string | null>(null);
-
+export function SettingsModal({ open, onClose, settings, onUpdateSettings }: Props) {
+  const [legal, setLegal] = useState<"none" | "privacy" | "terms">("none");
   if (!open) return null;
 
-  const runTest = async (id: ProviderId) => {
-    setTesting(id);
-    try {
-      const res = await apiClient.testProvider(id);
-      setTestResult((prev) => ({
-        ...prev,
-        [id]: { ok: res.ok, message: res.message, latencyMs: res.latencyMs },
-      }));
-    } catch (err) {
-      setTestResult((prev) => ({
-        ...prev,
-        [id]: {
-          ok: false,
-          message: err instanceof Error ? err.message : "Test failed",
-          latencyMs: 0,
-        },
-      }));
-    } finally {
-      setTesting(null);
-    }
-  };
-
-  const submitToken = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthMsg(null);
-    try {
-      await apiClient.signIn(tokenInput.trim());
-      setTokenInput("");
-      setAuthMsg("Signed in via HttpOnly session cookie.");
-      onAuthChanged();
-    } catch (err) {
-      setAuthMsg(err instanceof Error ? err.message : "Sign-in failed.");
-    }
-  };
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
-      <div className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
+      <div className="glass-panel flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl">
         <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-5 py-4">
-          <h2 className="text-base font-semibold">Settings & AI Providers</h2>
+          <h2 className="text-base font-bold">Settings & About</h2>
           <button
             onClick={onClose}
-            className="rounded-lg p-1 text-[var(--ink-muted)] hover:bg-[var(--surface-variant)]"
+            className="rounded-xl p-1.5 text-[var(--ink-muted)] hover:bg-[var(--surface-variant)]"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="space-y-6 overflow-y-auto p-5 text-sm">
-          {/* Provider Switcher + Test */}
+          {/* Clean Consumer Modes — NO vendor names or env keys! */}
           <section className="space-y-2.5">
             <h3 className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-              AI Provider (Keys stored only on Vercel)
+              Intelligence Mode
             </h3>
-            <div className="space-y-2.5">
-              {(["groq", "gemini"] as ProviderId[]).map((id) => {
-                const info = providers.find((p) => p.id === id);
-                const selected = settings.provider === id;
-                const result = testResult[id];
+            <div className="grid grid-cols-2 gap-2.5">
+              {(
+                [
+                  { id: "groq" as ProviderId, label: "Normal", desc: "Fast everyday intelligence" },
+                  { id: "gemini" as ProviderId, label: "Pro", desc: "Deep reasoning & rich analysis" },
+                ] as const
+              ).map((m) => {
+                const selected = settings.provider === m.id;
                 return (
-                  <div
-                    key={id}
-                    className={`rounded-xl border p-3.5 ${
-                      selected ? "border-[var(--primary)] bg-[var(--primary-soft)]/35" : "border-[var(--border)]"
+                  <button
+                    key={m.id}
+                    onClick={() => onUpdateSettings({ ...settings, provider: m.id })}
+                    className={`rounded-2xl border p-3.5 text-left transition ${
+                      selected
+                        ? "border-transparent bg-gradient-to-br from-[#2563EB] to-[#4338CA] text-white shadow-lg"
+                        : "border-[var(--border-subtle)] bg-[var(--surface-strong)] hover:border-[var(--primary)]"
                     }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        onClick={() => onUpdateSettings({ ...settings, provider: id })}
-                        className="text-left"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`h-2 w-2 rounded-full ${
-                              info?.configured ? "bg-[var(--success)]" : "bg-[var(--warning)]"
-                            }`}
-                          />
-                          <span className="font-semibold">{info?.displayName ?? id.toUpperCase()}</span>
-                          {selected && (
-                            <span className="rounded-full bg-[var(--primary)] px-2 py-0.5 text-[10px] font-medium text-[var(--on-primary)]">
-                              Active
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 font-mono text-[11px] text-[var(--ink-muted)]">
-                          Model: {info?.activeModel ?? "—"} · {info?.configured ? "Key configured" : "Key missing in Vercel"}
-                        </p>
-                      </button>
-
-                      <button
-                        onClick={() => void runTest(id)}
-                        disabled={testing === id}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-medium hover:border-[var(--primary)] disabled:opacity-50"
-                      >
-                        {testing === id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                        Test Connection
-                      </button>
-                    </div>
-                    {result && (
-                      <div
-                        className={`mt-2.5 flex items-start gap-2 rounded-lg p-2 text-xs ${
-                          result.ok ? "bg-emerald-500/10 text-[var(--success)]" : "bg-red-500/10 text-[var(--danger)]"
-                        }`}
-                      >
-                        {result.ok ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <XCircle className="h-4 w-4 shrink-0" />}
-                        <span>
-                          {result.message}
-                          {result.latencyMs > 0 ? ` (${result.latencyMs}ms)` : ""}
-                        </span>
-                      </div>
-                    )}
-                  </div>
+                    <p className="font-bold">{m.label}</p>
+                    <p className={`mt-0.5 text-xs ${selected ? "text-white/80" : "text-[var(--ink-muted)]"}`}>
+                      {m.desc}
+                    </p>
+                  </button>
                 );
               })}
             </div>
-            <p className="text-xs text-[var(--ink-muted)]">
-              AddyAssist never silently switches providers if a request fails.
-            </p>
           </section>
 
-          {/* Identity & Behavior */}
+          {/* Preferences */}
           <section className="space-y-3">
             <h3 className="font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-              Assistant Personality
+              Preferences
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label className="space-y-1">
-                <span className="text-xs text-[var(--ink-muted)]">Name</span>
+                <span className="text-xs text-[var(--ink-muted)]">Assistant Name</span>
                 <input
                   value={settings.assistantName}
                   onChange={(e) =>
                     onUpdateSettings({ ...settings, assistantName: e.target.value.slice(0, 40) })
                   }
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none focus:border-[var(--primary)]"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-strong)] px-3 py-2 text-sm outline-none focus:border-[var(--primary)]"
                 />
               </label>
               <label className="space-y-1">
@@ -182,21 +88,21 @@ export function SettingsModal({
                 <select
                   value={settings.theme}
                   onChange={(e) => onUpdateSettings({ ...settings, theme: e.target.value as ThemeMode })}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-strong)] px-3 py-2 text-sm outline-none"
                 >
+                  <option value="LIGHT">Light (Liquid Pearl)</option>
+                  <option value="DARK">Dark (Obsidian Glass)</option>
                   <option value="SYSTEM">System</option>
-                  <option value="LIGHT">Light</option>
-                  <option value="DARK">Dark</option>
                 </select>
               </label>
               <label className="space-y-1">
-                <span className="text-xs text-[var(--ink-muted)]">Tone Preset</span>
+                <span className="text-xs text-[var(--ink-muted)]">Tone</span>
                 <select
                   value={settings.personality}
                   onChange={(e) =>
                     onUpdateSettings({ ...settings, personality: e.target.value as PersonalityPreset })
                   }
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-strong)] px-3 py-2 text-sm outline-none"
                 >
                   <option value="BALANCED">Balanced</option>
                   <option value="CONCISE">Direct & Concise</option>
@@ -211,20 +117,20 @@ export function SettingsModal({
                   onChange={(e) =>
                     onUpdateSettings({ ...settings, language: e.target.value as LanguagePreference })
                   }
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none"
+                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-strong)] px-3 py-2 text-sm outline-none"
                 >
-                  <option value="AUTO">Auto (English/Hindi/Hinglish)</option>
+                  <option value="AUTO">Auto (English / Hindi / Hinglish)</option>
                   <option value="ENGLISH">English</option>
-                  <option value="HINDI">Hindi (Devanagari)</option>
+                  <option value="HINDI">Hindi</option>
                   <option value="HINGLISH">Hinglish</option>
                 </select>
               </label>
             </div>
-            <label className="flex items-center justify-between rounded-xl border border-[var(--border)] p-3">
+            <label className="flex items-center justify-between rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-strong)] p-3">
               <div>
-                <p className="font-medium text-sm">Auto public-API grounding</p>
+                <p className="font-semibold text-sm">Real-time world knowledge</p>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Automatically fetch weather, FX rates, crypto, Wikipedia, dictionary & news when relevant.
+                  Enrich answers with live weather, rates, news & facts.
                 </p>
               </div>
               <input
@@ -238,59 +144,62 @@ export function SettingsModal({
             </label>
           </section>
 
-          {/* Session Authentication */}
-          <section className="space-y-2.5">
-            <h3 className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider text-[var(--ink-muted)]">
-              <ShieldCheck className="h-3.5 w-3.5" /> Access Control
-            </h3>
-            {authRequired ? (
-              authenticated ? (
-                <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3">
-                  <span className="text-xs text-[var(--success)]">Signed in via secure HttpOnly cookie.</span>
-                  <button
-                    onClick={() => void apiClient.signOut().then(onAuthChanged)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs"
-                  >
-                    <LogOut className="h-3.5 w-3.5" /> Sign Out
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={(e) => void submitToken(e)} className="flex gap-2">
-                  <input
-                    type="password"
-                    value={tokenInput}
-                    onChange={(e) => setTokenInput(e.target.value)}
-                    placeholder="Enter ADDYASSIST_ACCESS_TOKEN"
-                    className="flex-1 rounded-xl border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-medium text-[var(--on-primary)]"
-                  >
-                    Unlock
-                  </button>
-                </form>
-              )
-            ) : (
-              <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-[var(--warning)]">
-                Open preview mode: set <code className="font-mono">ADDYASSIST_ACCESS_TOKEN</code> in Vercel to lock down AI endpoints before public production use.
+          {/* About & Developer Credits (Clickable Icons Only — NO raw URL text!) */}
+          <section className="space-y-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-strong)] p-4">
+            <div className="flex items-center gap-3">
+              <BrandMark size={44} />
+              <div className="flex-1">
+                <p className="font-bold">AddyAssist v2.0</p>
+                <p className="text-xs text-[var(--ink-muted)]">Designed & built by Anoop Dubey</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <a
+                  href="https://anoopdubey.vercel.app"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="Portfolio"
+                  aria-label="Developer Portfolio"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#2563EB] to-[#4338CA] text-white shadow hover:opacity-90"
+                >
+                  <Globe className="h-4 w-4" />
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/anoop-dubey-4a52a5380"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title="LinkedIn"
+                  aria-label="Developer LinkedIn"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0A66C2] text-white shadow hover:opacity-90"
+                >
+                  <Linkedin className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
+            <div className="flex gap-3 border-t border-[var(--border-subtle)] pt-3 text-xs">
+              <button
+                onClick={() => setLegal(legal === "privacy" ? "none" : "privacy")}
+                className="inline-flex items-center gap-1 font-medium text-[var(--primary)] hover:underline"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" /> Privacy Policy
+              </button>
+              <button
+                onClick={() => setLegal(legal === "terms" ? "none" : "terms")}
+                className="font-medium text-[var(--primary)] hover:underline"
+              >
+                Terms of Use
+              </button>
+            </div>
+            {legal === "privacy" && (
+              <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+                Your chats, tasks, and memories are stored locally in your browser. Zero ads or tracking SDKs. Microphone access is used only during active voice calls.
               </p>
             )}
-            {authMsg && <p className="text-xs text-[var(--ink-muted)]">{authMsg}</p>}
+            {legal === "terms" && (
+              <p className="text-xs leading-relaxed text-[var(--ink-muted)]">
+                AddyAssist provides informational AI assistance. It does not substitute medical, legal, or financial advice. Avoid sharing passwords or OTPs.
+              </p>
+            )}
           </section>
-
-          {/* Backend Health */}
-          {health && (
-            <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg)] p-3 text-xs text-[var(--ink-muted)] space-y-1">
-              <p className="font-medium text-[var(--ink)]">Backend Status</p>
-              <p>
-                Service: {health.service} v{health.version} ({health.runtime})
-              </p>
-              <p>
-                Shared prompt sections loaded: {health.promptSectionsLoaded} · Public tools: {health.publicToolsAvailable}
-              </p>
-            </section>
-          )}
         </div>
       </div>
     </div>
