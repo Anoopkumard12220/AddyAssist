@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
-  "installCommand": "npm install && npm --prefix web install",
+  "installCommand": "if [ ! -f web/package.json ]; then echo 'ERROR: In Vercel Settings -> General -> Root Directory, clear \"web\" and leave it empty (repo root) so both web/ and api/ deploy.' >&2; exit 1; fi && npm install && npm --prefix web install",
   "buildCommand": "npm --prefix web run build",
   "outputDirectory": "web/dist",
   "functions": {
@@ -11,8 +11,10 @@
     }
   },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/$1" },
-    { "source": "/((?!api/|assets/|icons/|sw\\.js|manifest\\.webmanifest|favicon\\.svg).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/|assets/|icons/|sw\\.js|manifest\\.webmanifest|favicon\\.svg).*)",
+      "destination": "/index.html"
+    }
   ],
   "headers": [
     {
