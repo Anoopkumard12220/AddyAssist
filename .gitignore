@@ -1,0 +1,40 @@
+# Gradle & build outputs
+.gradle/
+build/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Node / Web / Vercel
+node_modules/
+web/node_modules/
+web/dist/
+.test-dist/
+.vercel/
+
+# Local config & secrets (NEVER commit)
+local.properties
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+signing.properties
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+*.iws
+*.ipr
+.navigation/
+captures/
+.cxx/
+.externalNativeBuild/
+
+# OS files
+.DS_Store
+Thumbs.db
+*.swp
+*~

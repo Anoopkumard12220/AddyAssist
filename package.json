@@ -1,0 +1,22 @@
+{
+  "name": "addyassist-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AddyAssist dual-platform AI assistant — Vercel serverless backend + responsive PWA web app + Android APK",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:web": "npm --prefix web run dev",
+    "build:web": "npm --prefix web run build",
+    "typecheck:api": "tsc --noEmit -p tsconfig.json",
+    "typecheck:web": "npm --prefix web run typecheck",
+    "test:api": "tsc -p tsconfig.json --noEmit false --outDir .test-dist && node --test .test-dist/tests/api.test.js && rm -rf .test-dist",
+    "check": "npm run typecheck:api && npm run typecheck:web && npm run test:api && npm run build:web"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

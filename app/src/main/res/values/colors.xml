@@ -1,0 +1,6 @@
+<resources>
+    <color name="brand_teal">#1B5E63</color>
+    <color name="brand_teal_dark">#144549</color>
+    <color name="splash_bg_light">#F7F7F5</color>
+    <color name="splash_bg_dark">#0F1114</color>
+</resources>

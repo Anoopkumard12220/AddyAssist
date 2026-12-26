@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-teal: #1b5e63;
+  --color-brand-teal-dark: #5cb3b8;
+}
+
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-variant: #efefed;
+  --primary: #1b5e63;
+  --primary-hover: #154b4f;
+  --primary-soft: #d8ebec;
+  --primary-soft-ink: #0a2e31;
+  --on-primary: #ffffff;
+  --ink: #141619;
+  --ink-muted: #5a616a;
+  --border: #dfe2e5;
+  --border-subtle: #eaecef;
+  --danger: #b3261e;
+  --success: #1f6e4a;
+  --warning: #9a6300;
+}
+
+.dark {
+  --bg: #0f1114;
+  --surface: #181b20;
+  --surface-variant: #22262d;
+  --primary: #5cb3b8;
+  --primary-hover: #73c3c7;
+  --primary-soft: #183a3d;
+  --primary-soft-ink: #bce9ec;
+  --on-primary: #062426;
+  --ink: #e9ecef;
+  --ink-muted: #9aa2ac;
+  --border: #2c323b;
+  --border-subtle: #22272f;
+  --danger: #f28b82;
+  --success: #57c492;
+  --warning: #e0a84b;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 1.8s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}

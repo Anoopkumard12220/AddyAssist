@@ -1,0 +1,17 @@
+{
+  "name": "AddyAssist — Personal AI Agent",
+  "short_name": "AddyAssist",
+  "description": "Personal AI assistant with Groq, Google Gemini, voice interaction, tasks, memory, and live public API tools.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F1114",
+  "theme_color": "#1B5E63",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
